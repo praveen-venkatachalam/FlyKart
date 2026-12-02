@@ -1,0 +1,21 @@
+{{ .Values.game.title }}: {{ .Values.game.subtitle }} is deploying.
+
+{{- if .Values.ingress.enabled }}
+Play: http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}/
+{{- else if eq .Values.service.type "LoadBalancer" }}
+Get the public URL (the load balancer can take a minute or two):
+  kubectl get svc -n {{ .Release.Namespace }} {{ include "hexgl.fullname" . }} -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{.status.loadBalancer.ingress[0].ip}'
+{{- else }}
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "hexgl.fullname" . }} 8080:{{ .Values.service.port }}
+  open http://localhost:8080
+{{- end }}
+
+Check it:
+  kubectl get pods,hpa -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+AI commentator: {{ if .Values.ai.enabled }}{{ .Values.ai.modelId }} in {{ .Values.ai.region }}{{ else }}off (prewritten lines){{ end }}
+{{- if and .Values.ai.enabled (not .Values.ai.existingSecret) (not .Values.serviceAccount.annotations) }}
+  Bedrock access comes from the service account "{{ include "hexgl.serviceAccountName" . }}".
+  Associate an IAM role with it (EKS Pod Identity) or the api will serve prewritten lines.
+{{- end }}

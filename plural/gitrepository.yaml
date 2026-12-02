@@ -1,0 +1,14 @@
+# Registers this repo with Plural CD. Commit this (and servicedeployment.yaml) to the
+# repo Plural watches for "bootstrap" resources (often bootstrap/ in your Plural repo),
+# or `kubectl apply` it on the management cluster.
+apiVersion: deployments.plural.sh/v1alpha1
+kind: GitRepository
+metadata:
+  name: hexgl-plural
+  namespace: infra
+spec:
+  url: https://github.com/praveen-venkatachalam/FlyKart.git
+  # Private repo? Point at an SCM connection with read access (needs an https URL):
+  # scmConnectionRef:
+  #   name: plural
+  #   namespace: infra

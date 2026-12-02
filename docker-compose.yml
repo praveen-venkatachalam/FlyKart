@@ -1,0 +1,41 @@
+# Local dev: the same three containers the Helm chart runs.
+#   docker compose up --build     then open http://localhost:8080
+# AI commentary uses your local AWS credentials if you pass them through (see README);
+# otherwise the api serves prewritten lines.
+services:
+  game:
+    build: ./game
+    ports:
+      - "8080:8080"
+    environment:
+      GAME_TITLE: HexGL
+      GAME_SUBTITLE: Cluster Cup
+      APP_VERSION: local
+      API_UPSTREAM: http://api:3000
+    depends_on:
+      api:
+        condition: service_started
+
+  api:
+    build: ./api
+    environment:
+      REDIS_HOST: redis
+      APP_VERSION: local
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AWS_REGION: ${AWS_REGION:-us-west-2}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-anthropic.claude-opus-5-5}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      BEDROCK_API_KEY: ${BEDROCK_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 10

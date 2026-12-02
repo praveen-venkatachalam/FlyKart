@@ -1,0 +1,114 @@
+{{- $fullname := include "hexgl.fullname" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-api
+  labels:
+    {{- include "hexgl.labels" (dict "ctx" . "component" "api") | nindent 4 }}
+spec:
+  {{- if not .Values.api.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "hexgl.selectorLabels" (dict "ctx" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hexgl.selectorLabels" (dict "ctx" . "component" "api") | nindent 8 }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: /metrics
+        {{- with .Values.api.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "hexgl.serviceAccountName" . }}
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: APP_VERSION
+              value: {{ .Values.api.image.tag | quote }}
+            - name: TRUST_PROXY_HOPS
+              value: {{ .Values.api.trustProxyHops | quote }}
+            - name: WRITES_PER_MINUTE_PER_IP
+              value: {{ .Values.api.writesPerMinutePerIp | quote }}
+            {{- with (include "hexgl.redisHost" .) }}
+            - name: REDIS_HOST
+              value: {{ . | quote }}
+            - name: REDIS_PORT
+              value: {{ include "hexgl.redisPort" $ | quote }}
+            {{- end }}
+            {{- if include "hexgl.redisHasPassword" . }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "hexgl.redisSecretName" . }}
+                  key: redis-password
+            {{- end }}
+            - name: AI_ENABLED
+              value: {{ .Values.ai.enabled | quote }}
+            - name: AWS_REGION
+              value: {{ .Values.ai.region | quote }}
+            - name: BEDROCK_MODEL_ID
+              value: {{ .Values.ai.modelId | quote }}
+            - name: AI_CALLS_PER_MINUTE
+              value: {{ .Values.ai.callsPerMinute | quote }}
+            - name: AI_TIMEOUT_MS
+              value: {{ .Values.ai.timeoutMs | quote }}
+            {{- with .Values.api.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.ai.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            {{- include "hexgl.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- include "hexgl.scheduling" (dict "ctx" . "component" "api" "v" .Values.api) | nindent 6 }}

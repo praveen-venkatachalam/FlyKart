@@ -1,0 +1,6 @@
+Dockerfile
+.dockerignore
+public/replays
+public/launch.coffee
+public/bkcore.coffee/*.coffee
+public/bkcore.coffee/*/*.coffee

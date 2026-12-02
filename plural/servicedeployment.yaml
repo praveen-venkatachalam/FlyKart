@@ -1,0 +1,36 @@
+# Deploys chart/ from this repo to a workload cluster. Plural re-syncs on every push,
+# so a CI commit that bumps the image tag in chart/values.yaml is a rollout.
+apiVersion: deployments.plural.sh/v1alpha1
+kind: ServiceDeployment
+metadata:
+  name: hexgl-plural
+  namespace: infra
+spec:
+  name: hexgl-plural          # Helm release name -> resources are named hexgl-plural-*
+  namespace: hexgl            # target namespace on the workload cluster
+  git:
+    folder: chart             # where the Helm chart lives in the repo
+    ref: main
+  repositoryRef:
+    kind: GitRepository
+    name: hexgl-plural
+    namespace: infra
+  helm:
+    # Overrides on top of chart/values.yaml. Keep secrets out of here.
+    values:
+      ai:
+        region: us-west-2                       # region your Bedrock access is in
+        modelId: anthropic.claude-opus-5-5      # any Claude model ID enabled in that region
+      # serviceAccount:
+      #   annotations:
+      #     eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/hexgl-bedrock   # IRSA
+      # service:
+      #   type: ClusterIP
+      # ingress:
+      #   enabled: true
+      #   className: nginx
+      #   host: hexgl.example.com
+  clusterRef:                 # immutable: delete and recreate the ServiceDeployment to move clusters
+    kind: Cluster
+    name: CHANGE_ME           # your sandbox cluster's name in Plural
+    namespace: infra

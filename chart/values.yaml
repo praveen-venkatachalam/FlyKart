@@ -1,0 +1,135 @@
+# Default values for hexgl-plural.
+# Every key here can be overridden from the Plural ServiceDeployment (spec.helm.values).
+
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+# ---------------------------------------------------------------------------
+# Game: static HexGL files served by unprivileged nginx. Also proxies /api/ to the api.
+# ---------------------------------------------------------------------------
+game:
+  image:
+    repository: ghcr.io/pvenkatachalam-tf/hexgl-plural-game
+    tag: latest # x-game-tag (CI rewrites this line)
+    pullPolicy: IfNotPresent
+  title: HexGL
+  subtitle: Cluster Cup
+  replicaCount: 2
+  resources:
+    requests: { cpu: 50m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# API: leaderboard + AI commentator (Node.js). Stateless; state lives in Redis.
+# ---------------------------------------------------------------------------
+api:
+  image:
+    repository: ghcr.io/pvenkatachalam-tf/hexgl-plural-api
+    tag: latest # x-api-tag (CI rewrites this line)
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  # Hops of reverse proxies in front of the api (game nginx = 1; add 1 if an ingress sits in front).
+  trustProxyHops: 1
+  writesPerMinutePerIp: 60
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 256Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+  extraEnv: []
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# AI commentator on Amazon Bedrock. With no credentials or on any error the api
+# serves prewritten lines, so the game works without it.
+# ---------------------------------------------------------------------------
+ai:
+  enabled: true
+  region: us-west-2
+  modelId: anthropic.claude-opus-5-5
+  callsPerMinute: 30 # per api pod; cost guard
+  timeoutMs: 8000
+  # Credentials, pick one:
+  #  1. Preferred: IAM role via EKS Pod Identity (associate the role with serviceAccount.name)
+  #     or IRSA (set serviceAccount.annotations."eks.amazonaws.com/role-arn").
+  #  2. An existing Secret with AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (/ AWS_SESSION_TOKEN)
+  #     or BEDROCK_API_KEY. Never commit the values to git.
+  existingSecret: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  # eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/hexgl-bedrock
+
+# ---------------------------------------------------------------------------
+# Redis for the shared leaderboard. Set enabled=false and externalRedis.host to use a managed one.
+# ---------------------------------------------------------------------------
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: 7.4-alpine
+    pullPolicy: IfNotPresent
+  # Leave empty for no password (traffic is still limited to api pods by the NetworkPolicy).
+  password: ""
+  existingSecret: "" # key: redis-password
+  persistence:
+    enabled: false
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+externalRedis:
+  host: ""
+  port: 6379
+
+# ---------------------------------------------------------------------------
+# Networking
+# ---------------------------------------------------------------------------
+service:
+  # LoadBalancer gives a public URL with no ingress controller. Use ClusterIP + ingress otherwise.
+  type: LoadBalancer
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  tls: []
+  #  - secretName: hexgl-tls
+  #    hosts: [hexgl.example.com]
+
+networkPolicy:
+  enabled: true
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Creates a ServiceMonitor for the api's /metrics (needs the Prometheus Operator CRDs).
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  labels: {}

@@ -1,0 +1,10 @@
+apiVersion: v2
+name: hexgl-plural
+description: HexGL Cluster Cup - a browser racing game with a Redis leaderboard and an AI race commentator on Amazon Bedrock
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords: [game, webgl, bedrock, plural]
+home: https://github.com/BKcore/HexGL
+sources:
+  - https://github.com/BKcore/HexGL

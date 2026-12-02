@@ -1,0 +1,80 @@
+{{- $fullname := include "hexgl.fullname" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-game
+  labels:
+    {{- include "hexgl.labels" (dict "ctx" . "component" "game") | nindent 4 }}
+spec:
+  {{- if not .Values.game.autoscaling.enabled }}
+  replicas: {{ .Values.game.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "hexgl.selectorLabels" (dict "ctx" . "component" "game") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hexgl.selectorLabels" (dict "ctx" . "component" "game") | nindent 8 }}
+      {{- with .Values.game.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+      containers:
+        - name: game
+          image: "{{ .Values.game.image.repository }}:{{ .Values.game.image.tag }}"
+          imagePullPolicy: {{ .Values.game.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: GAME_TITLE
+              value: {{ .Values.game.title | quote }}
+            - name: GAME_SUBTITLE
+              value: {{ .Values.game.subtitle | quote }}
+            - name: APP_VERSION
+              value: {{ .Values.game.image.tag | quote }}
+            - name: API_UPSTREAM
+              value: "http://{{ $fullname }}-api:3000"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.game.resources | nindent 12 }}
+          securityContext:
+            {{- include "hexgl.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: conf
+          emptyDir: {}
+      {{- include "hexgl.scheduling" (dict "ctx" . "component" "game" "v" .Values.game) | nindent 6 }}
