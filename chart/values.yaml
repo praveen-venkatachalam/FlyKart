@@ -21,7 +21,7 @@ game:
     requests: { cpu: 50m, memory: 32Mi }
     limits: { memory: 128Mi }
   autoscaling:
-    enabled: true
+    enabled: false   # needs metrics-server on the cluster (ekslab-dev has none)
     minReplicas: 2
     maxReplicas: 6
     targetCPUUtilizationPercentage: 70
@@ -46,7 +46,7 @@ api:
     requests: { cpu: 50m, memory: 96Mi }
     limits: { memory: 256Mi }
   autoscaling:
-    enabled: true
+    enabled: false   # needs metrics-server on the cluster (ekslab-dev has none)
     minReplicas: 2
     maxReplicas: 5
     targetCPUUtilizationPercentage: 70
