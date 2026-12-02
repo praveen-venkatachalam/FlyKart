@@ -32,5 +32,5 @@ spec:
       #   host: hexgl.example.com
   clusterRef:                 # immutable: delete and recreate the ServiceDeployment to move clusters
     kind: Cluster
-    name: CHANGE_ME           # your sandbox cluster's name in Plural
+    name: ekslab              # your sandbox cluster's name in Plural
     namespace: infra
