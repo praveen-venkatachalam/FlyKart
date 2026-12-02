@@ -12,7 +12,7 @@ imagePullSecrets: []
 game:
   image:
     repository: ghcr.io/praveen-venkatachalam/hexgl-plural-game
-    tag: sha-bc60b6e7a30f83f9d6dccf6ed37cf10aa5dfd99a # x-game-tag (CI rewrites this line)
+    tag: sha-6109cc514f78523aae77775d5c25382466b4f4fb # x-game-tag (CI rewrites this line)
     pullPolicy: IfNotPresent
   title: HexGL
   subtitle: Cluster Cup
@@ -36,7 +36,7 @@ game:
 api:
   image:
     repository: ghcr.io/praveen-venkatachalam/hexgl-plural-api
-    tag: sha-bc60b6e7a30f83f9d6dccf6ed37cf10aa5dfd99a # x-api-tag (CI rewrites this line)
+    tag: sha-6109cc514f78523aae77775d5c25382466b4f4fb # x-api-tag (CI rewrites this line)
     pullPolicy: IfNotPresent
   replicaCount: 2
   # Hops of reverse proxies in front of the api (game nginx = 1; add 1 if an ingress sits in front).
